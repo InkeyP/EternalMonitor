@@ -5,6 +5,7 @@ on:
     branches: [ipadOS-16.6]
     paths:
       - 'ios/**'
+      - 'scripts/build-ipados16.sh'
       - 'i18n/whats-new/**'
       - '.github/workflows/ipados16.yml'
   workflow_dispatch:
@@ -13,13 +14,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ipados16-${{ github.ref }}
+  group: ipados16-intel-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   device:
     name: Unsigned IPA
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 35
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -27,57 +28,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Generate the device project
-        working-directory: ios
-        run: |
-          set -euo pipefail
-          xcodebuild -version
-          command -v xcodegen || brew install xcodegen
-          xcodegen generate
-      - name: Build arm64 for iPadOS 16.6
-        working-directory: ios
-        run: |
-          set -euo pipefail
-          xcodebuild -quiet -project EternalMonitor.xcodeproj -scheme EternalMonitor \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/device" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
-            COMPILER_INDEX_STORE_ENABLE=NO build
-      - name: Check minimum version, Wi-Fi discovery and architecture
-        run: |
-          set -euo pipefail
-          app="$RUNNER_TEMP/device/Build/Products/Release-iphoneos/EternalMonitor.app"
-          plutil -p "$app/Info.plist"
-          python3 - "$app/Info.plist" <<'PY'
-          import plistlib, sys
-          with open(sys.argv[1], 'rb') as info:
-              p = plistlib.load(info)
-          assert p['MinimumOSVersion'] == '16.6'
-          assert 2 in p['UIDeviceFamily'] and p['DTPlatformName'] == 'iphoneos'
-          assert p['NSLocalNetworkUsageDescription'].strip()
-          assert '_eternaldisplay._udp' in p['NSBonjourServices']
-          PY
-          xcrun lipo -verify_arch arm64 "$app/EternalMonitor"
-          xcrun vtool -show-build "$app/EternalMonitor" | tee "$RUNNER_TEMP/version"
-          grep -Eq 'minos 16\.6(\.0)?$' "$RUNNER_TEMP/version"
-          mkdir -p Payload
-          ditto "$app" Payload/EternalMonitor.app
-          zip -qry EternalMonitor-0.4.0-iPadOS16.6-unsigned.ipa Payload
-          shasum -a 256 *.ipa | tee SHA256SUMS.txt
+      - name: Build, validate and package the arm64 app
+        run: bash scripts/build-ipados16.sh
       - uses: actions/upload-artifact@v4
         with:
           name: EternalMonitor-iPadOS16.6-arm64
           path: |
-            *.ipa
-            SHA256SUMS.txt
+            build/ipados16/*.ipa
+            build/ipados16/SHA256SUMS.txt
           if-no-files-found: error
   simulator:
     name: iPad simulator
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 35
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
         with:
