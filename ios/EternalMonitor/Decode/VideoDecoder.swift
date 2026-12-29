@@ -659,15 +659,15 @@ final class VideoDecoder {
             kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any],
         ]
 
-        let (status, created) = makeSession(
-            formatDescription,
-            [
-                // Enable (not Require): hardware on device, silent software fallback in
-                // the simulator — which is what makes the automated E2E possible at all.
-                kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: true
-            ] as CFDictionary,
-            outputAttributes as CFDictionary
-        )
+        // iPadOS 16 chooses the decoder itself. Preserve the NV12 / Metal
+        // output and real-time setting on both paths.
+        let specification: CFDictionary
+        if #available(iOS 17, *) {
+            specification = [kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder: true] as CFDictionary
+        } else {
+            specification = [:] as CFDictionary
+        }
+        let (status, created) = makeSession(formatDescription, specification, outputAttributes as CFDictionary)
 
         guard status == noErr, let session = created else {
             // Forget the format, so the next keyframe's parameter sets (and
@@ -686,12 +686,18 @@ final class VideoDecoder {
         if realTimeStatus != noErr { reportFailure("VideoToolbox real-time property status=\(realTimeStatus)") }
 
         var usingHardware: Unmanaged<CFTypeRef>?
-        let hardwareStatus = VTSessionCopyProperty(
-            session,
-            key: kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder,
-            allocator: kCFAllocatorDefault,
-            valueOut: &usingHardware
-        )
+        let hardwareStatus: OSStatus
+        if #available(iOS 17, *) {
+            hardwareStatus = VTSessionCopyProperty(
+                session,
+                key: kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder,
+                allocator: kCFAllocatorDefault,
+                valueOut: &usingHardware
+            )
+        } else {
+            // A missing query API tells us nothing about the selected decoder.
+            hardwareStatus = kVTPropertyNotSupportedErr
+        }
         let hardware = (usingHardware?.takeRetainedValue() as? Bool) == true
         let hardwareKind = hardwareStatus == noErr ? (hardware ? "hardware" : "software") : "unknown"
         decompressionSession = session

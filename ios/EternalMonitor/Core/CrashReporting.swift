@@ -282,7 +282,7 @@ extension MetricKitDiagnostic {
         exceptionType = crash.exceptionType?.int64Value
         exceptionCode = crash.exceptionCode?.int64Value
         signal = crash.signal?.int64Value
-        objcException = crash.exceptionReason?.exceptionName
+        if #available(iOS 17, *) { objcException = crash.exceptionReason?.exceptionName }
         terminationReason = crash.terminationReason
     }
 

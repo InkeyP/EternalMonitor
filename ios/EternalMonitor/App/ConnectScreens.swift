@@ -521,7 +521,7 @@ struct AddressScreen: View {
                        _ keyboard: UIKeyboardType) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         // .URL: names and IPv6 need letters and colons.
-        return TextField(placeholder, text: text, prompt: Text(placeholder).foregroundStyle(Theme.textFaint))
+        return TextField(placeholder, text: text, prompt: Text(placeholder).foregroundColor(Theme.textFaint))
             .font(.appMono(22, relativeTo: .title3))
             .multilineTextAlignment(.center)
             .foregroundStyle(Theme.text)

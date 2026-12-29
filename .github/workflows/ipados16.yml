@@ -62,7 +62,7 @@ jobs:
                           sys.exit(0)
           sys.exit("No available iPad simulator")')
           tests=()
-          for suite in DiscoveryTests PairingCodeTests PairingTests PairingControlTests UDPReceiverTests WeakWiFiTests USBListenerTests PencilPressureTests PencilRelayTests TabletLayoutTests TabletContactTests TabletConnectionTests TabletInkTests TouchRelayMachineTests; do
+          for suite in DiscoveryTests PairingCodeTests PairingTests PairingControlTests UDPReceiverTests WeakWiFiTests USBListenerTests PencilPressureTests PencilRelayTests TabletLayoutTests TabletContactTests TabletConnectionTests TabletInkTests TouchRelayMachineTests VideoDecoderTests HEVCDecoderTests; do
             tests+=("-only-testing:EternalMonitorTests/$suite")
           done
           xcodebuild -quiet test -project ios/EternalMonitor.xcodeproj -scheme EternalMonitor \
