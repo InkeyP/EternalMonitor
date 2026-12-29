@@ -6,6 +6,7 @@ on:
     paths:
       - 'ios/**'
       - 'scripts/build-ipados16.sh'
+      - 'scripts/generate-ipados16.sh'
       - 'i18n/whats-new/**'
       - '.github/workflows/ipados16.yml'
   workflow_dispatch:
@@ -22,8 +23,6 @@ jobs:
     name: Unsigned IPA
     runs-on: macos-26-intel
     timeout-minutes: 35
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,19 +40,14 @@ jobs:
     name: iPad simulator
     runs-on: macos-26-intel
     timeout-minutes: 35
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Generate the simulator project
-        working-directory: ios
         run: |
-          set -euo pipefail
           xcodebuild -version
-          command -v xcodegen || brew install xcodegen
-          xcodegen generate
+          bash scripts/generate-ipados16.sh
       - name: Test LAN discovery, pairing, transport and Pencil input
         run: |
           set -euo pipefail

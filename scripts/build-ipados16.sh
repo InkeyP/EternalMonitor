@@ -10,8 +10,7 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/eternal-device.XXXXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
 
 xcodebuild -version
-command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
-(cd ios && xcodegen generate)
+bash scripts/generate-ipados16.sh
 xcodebuild -quiet -project ios/EternalMonitor.xcodeproj -scheme EternalMonitor \
     -configuration Release -destination 'generic/platform=iOS' \
     -derivedDataPath "$work/device" \
