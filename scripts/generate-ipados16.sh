@@ -2,6 +2,11 @@
 # Intel macOS does not have a Homebrew bottle. Use XcodeGen's universal release.
 set -euo pipefail
 cd "$(dirname "$0")/../ios"
+# Xcode 26 ships the shader compiler as an optional component.
+if ! xcrun --sdk iphoneos metal --version >/dev/null 2>&1; then
+    xcodebuild -downloadComponent MetalToolchain
+    xcrun --sdk iphoneos metal --version
+fi
 if command -v xcodegen >/dev/null 2>&1; then
     exec xcodegen generate
 fi
