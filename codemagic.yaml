@@ -1,0 +1,13 @@
+workflows:
+  ipad-16:
+    name: EternalMonitor iPadOS 16.6
+    instance_type: mac_mini_m2
+    max_build_duration: 35
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build and verify an unsigned device IPA
+        script: bash scripts/build-ipados16.sh
+    artifacts:
+      - build/ipados16/*.ipa
+      - build/ipados16/SHA256SUMS.txt

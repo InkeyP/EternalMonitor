@@ -1,0 +1,17 @@
+format_version: '11'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: ios
+workflows:
+  ipad-16:
+    steps:
+      - git-clone: {}
+      - script:
+          title: Build and verify an unsigned device IPA
+          inputs:
+            - content: |-
+                #!/usr/bin/env bash
+                set -euo pipefail
+                bash scripts/build-ipados16.sh
+      - deploy-to-bitrise-io:
+          inputs:
+            - is_enable_public_page: "false"
