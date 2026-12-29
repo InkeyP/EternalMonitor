@@ -17,8 +17,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ipad:
-    runs-on: macos-15
+  device:
+    name: Unsigned IPA
+    runs-on: macos-26
     timeout-minutes: 35
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -26,14 +27,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Select Xcode and generate the project
+      - name: Generate the device project
         working-directory: ios
         run: |
           set -euo pipefail
-          if [[ -d /Applications/Xcode_16.4.app ]]; then
-            export DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer
-            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-          fi
           xcodebuild -version
           command -v xcodegen || brew install xcodegen
           xcodegen generate
@@ -74,6 +71,24 @@ jobs:
             *.ipa
             SHA256SUMS.txt
           if-no-files-found: error
+  simulator:
+    name: iPad simulator
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate the simulator project
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
       - name: Test LAN discovery, pairing, transport and Pencil input
         run: |
           set -euo pipefail
