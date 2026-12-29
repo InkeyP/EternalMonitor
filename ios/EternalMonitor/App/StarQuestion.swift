@@ -29,11 +29,9 @@ struct StarQuestion: View {
             .frame(maxWidth: DeviceNoun.isPhone ? 520 : 420)
             // It stays a small card: the page is for something else.
             .dynamicTypeSize(...(DeviceNoun.isPhone ? .accessibility1 : .accessibility2))
-            .onChange(of: shows) { _, shows in
+            .monitorChange(of: shows) { _, shows in
                 guard shows else { return }
-                var said = AttributedString("\(title) \(spoken)")
-                said.accessibilitySpeechAnnouncementPriority = .low
-                AccessibilityNotification.Announcement(said).post()
+                MonitorAccessibility.announce("\(title) \(spoken)", quiet: true)
             }
     }
 

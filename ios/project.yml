@@ -2,7 +2,7 @@ name: EternalMonitor
 options:
   bundleIdPrefix: com.eternal
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "16.6"
   generateEmptyDirectories: true
   groupSortPosition: top
 

@@ -139,7 +139,7 @@ struct ControlPanel: View, Equatable {
             }
             .scrollBounceBehavior(.basedOnSize)
             .accessibilityIdentifier("display.panel")
-            .coordinateSpace(.named(MoreBelow.panel))
+            .coordinateSpace(name: MoreBelow.panel)
             .overlayPreferenceValue(MoreBelow.self) { MoreBelow.Hint(end: $0) }
             if footStays { foot.padding(.top, 12).padding([.horizontal, .bottom], 13).environment(\.panelPlace, .foot) }
         }
@@ -823,7 +823,7 @@ private struct TourScroll<Content: View>: View {
                 content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(PanelFrames.space)) } action: { frames.content = $0 }
             }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(PanelFrames.space)) } action: { frames.window = $0 }
-            .onChange(of: reduceMotion, initial: true) { _, reduceMotion in
+            .monitorChange(of: reduceMotion, initial: true) { _, reduceMotion in
                 frames.reveal = { control in
                     withAnimation(reduceMotion ? nil : Motion.screen) { reader.scrollTo(control, anchor: .center) }
                 }
@@ -871,7 +871,7 @@ struct MoreBelow: PreferenceKey {
     struct Cover: View {
         var body: some View {
             GeometryReader { content in
-                if let seen = content.bounds(of: .scrollView), content.size.height > seen.maxY + least {
+                if #available(iOS 17, *), let seen = content.bounds(of: .scrollView), content.size.height > seen.maxY + least {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture {}
@@ -976,7 +976,7 @@ private struct PanelItem: ViewModifier {
                 let item = PanelFrames.Item(action: action, place: place, frame: geometry.frame(in: .named(PanelFrames.space)), isOn: isEnabled)
                 Color.clear
                     .onAppear { frames.note(item, of: id) }
-                    .onChange(of: item) { _, now in frames.note(now, of: id) }
+                    .monitorChange(of: item) { _, now in frames.note(now, of: id) }
             })
             .onDisappear { frames.note(nil, of: id) }
     }

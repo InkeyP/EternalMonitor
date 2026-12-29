@@ -64,13 +64,13 @@ struct EternalMonitorApp: App {
                     UIPreview.apply(to: connectionManager)
                     #endif
                 }
-                .onChange(of: settings.allowUSB) { _, _ in
+                .monitorChange(of: settings.allowUSB) { _, _ in
                     connectionManager.refreshUSBAvailability()
                 }
-                .onChange(of: settings.autoReconnect) { _, _ in
+                .monitorChange(of: settings.autoReconnect) { _, _ in
                     connectionManager.automaticReconnectChanged()
                 }
-                .onChange(of: settings.playPCaudio) { _, enabled in
+                .monitorChange(of: settings.playPCaudio) { _, enabled in
                     connectionManager.refreshAudioPreference(enabled)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
@@ -84,7 +84,7 @@ struct EternalMonitorApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
                     CrashReporting.shared.marker.clear()
                 }
-                .onChange(of: connectionManager.state) { _, state in
+                .monitorChange(of: connectionManager.state) { _, state in
                     CrashReporting.shared.marker.update(state)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
@@ -92,7 +92,7 @@ struct EternalMonitorApp: App {
                     connectionManager.prepareForBackground()
                 }
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase) { phase in
             SupportDiagnostics.shared.record("info", "lifecycle", "scene=\(phase)")
             E2E.emit("E2E_SCENE phase=\(phase) uptime=\(ProcessInfo.processInfo.systemUptime)")
             // A backgrounded app cannot keep receiving UDP; tell the host

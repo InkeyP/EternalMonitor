@@ -6,7 +6,7 @@ import PackageDescription
 
 let package = Package(
     name: "EternalTransportV3",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS("16.6"), .macOS(.v14)],
     products: [
         .library(name: "EternalTransportV3", targets: ["EternalTransportV3"]),
     ],

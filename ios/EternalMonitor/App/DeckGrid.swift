@@ -330,20 +330,20 @@ struct DeckTile: View {
                     .allowsHitTesting(false)
             }
             .modifier(Shake(amount: 5, animatableData: shakes))
-            .onChange(of: model.confirmed[button.id]) {
+            .monitorChange(of: model.confirmed[button.id]) {
                 guard button.form == .button else { return }
                 glow = 0.8
                 withAnimation(.easeOut(duration: 0.55)) { glow = 0 }
             }
-            .onChange(of: press) { before, press in
+            .monitorChange(of: press) { before, press in
                 guard case .failed = press else { return }
                 if case .failed = before { return }
                 Haptics.play(.failed)
                 if !reduceMotion { withAnimation(.linear(duration: 0.3)) { shakes += 1 } }
             }
             // It wants an answer from someone who may not see it.
-            .onChange(of: now.look) { _, look in
-                if look == .ask || look == .warn, let says { AccessibilityNotification.Announcement(says).post() }
+            .monitorChange(of: now.look) { _, look in
+                if look == .ask || look == .warn, let says { MonitorAccessibility.announce(says) }
             }
     }
 

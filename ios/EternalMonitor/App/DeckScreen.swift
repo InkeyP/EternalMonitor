@@ -75,8 +75,8 @@ struct DeckScreen: View {
             // Undo and what went wrong stand at the lower edge too.
             .padding(.bottom, barRoom)
         }
-        .onChange(of: camera.barRoom, initial: true) { makeRoom() }
-        .onChange(of: mover.held == nil) { makeRoom() }
+        .monitorChange(of: camera.barRoom, initial: true) { makeRoom() }
+        .monitorChange(of: mover.held == nil) { makeRoom() }
         .foregroundStyle(Theme.text)
         .background(Theme.canvas.ignoresSafeArea())
         .overlay {
@@ -96,11 +96,11 @@ struct DeckScreen: View {
             }
         }
         // Not a gesture over everything: on iOS 17 that took every press.
-        .onChange(of: model.used) { touch() }
-        .onChange(of: shown) { touch() }
-        .onChange(of: editing) { touch() }
-        .onChange(of: controls.hasSheet) { touch() }
-        .onChange(of: isThere) { touch() }
+        .monitorChange(of: model.used) { touch() }
+        .monitorChange(of: shown) { touch() }
+        .monitorChange(of: editing) { touch() }
+        .monitorChange(of: controls.hasSheet) { touch() }
+        .monitorChange(of: isThere) { touch() }
         .animation(reduceMotion ? nil : .easeInOut(duration: dimmed == .not ? 0.15 : dimmed == .dark ? 1.2 : 2.5), value: dimmed)
         .task(id: touched) {
             try? await Task.sleep(for: .seconds(secondsToDim))
@@ -281,7 +281,7 @@ struct DeckScreen: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 8)
             .accessibilityIdentifier("deck.trouble")
-            .onChange(of: text, initial: true) { AccessibilityNotification.Announcement(text).post() }
+            .monitorChange(of: text, initial: true) { MonitorAccessibility.announce(text) }
     }
 
     // MARK: - Pages
@@ -366,9 +366,33 @@ struct DeckScreen: View {
             } else {
                 let turns = pages.count > 1
                 VStack(spacing: 0) {
-                    ScrollView(.horizontal) {
-                        // The next page is beyond the strip beside the camera.
-                        HStack(spacing: max(edges.leading, edges.trailing)) {
+                    if #available(iOS 17, *) {
+                        ScrollView(.horizontal) {
+                            // The next page is beyond the strip beside the camera.
+                            HStack(spacing: max(edges.leading, edges.trailing)) {
+                                ForEach(Array(zip(pages, all.pages)), id: \.0.id) { page, layout in
+                                    ScrollView {
+                                        grid(page, editor, layout)
+                                            .padding(.top, Self.top)
+                                            .padding(.bottom, turns ? 6 : DeckLayout.margin)
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    .scrollBounceBehavior(.basedOnSize)
+                                    .scrollDisabled(mover.held != nil)
+                                    .frame(width: size.width)
+                                }
+                            }
+                            .scrollTargetLayout()
+                        }
+                        .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
+                        .scrollPosition(id: $shown)
+                        .scrollIndicators(.hidden)
+                        .scrollDisabled(!turns || mover.held != nil)
+                    } else {
+                        TabView(selection: Binding(
+                            get: { shown ?? pages.first?.id },
+                            set: { shown = $0 }
+                        )) {
                             ForEach(Array(zip(pages, all.pages)), id: \.0.id) { page, layout in
                                 ScrollView {
                                     grid(page, editor, layout)
@@ -376,26 +400,21 @@ struct DeckScreen: View {
                                         .padding(.bottom, turns ? 6 : DeckLayout.margin)
                                         .frame(maxWidth: .infinity)
                                 }
-                                .scrollBounceBehavior(.basedOnSize)
                                 .scrollDisabled(mover.held != nil)
-                                .frame(width: size.width)
+                                .tag(Optional(page.id))
                             }
                         }
-                        .scrollTargetLayout()
+                        .tabViewStyle(.page(indexDisplayMode: .never))
                     }
-                    .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
-                    .scrollPosition(id: $shown)
-                    .scrollIndicators(.hidden)
-                    .scrollDisabled(!turns || mover.held != nil)
                     if turns { dots }
                 }
             }
         }
         .frame(width: size.width, height: size.height)
         .background(DeckField(mover: mover, room: whereTheyAre(size)))
-        .onChange(of: all.isTogether, initial: true) { _, all in together = all }
-        .onChange(of: layout(of: pages, in: room(in: size), largeKeys: false).isTogether, initial: true) { _, fit in fitsTwo = fit }
-        .onChange(of: shown) { before, _ in if before != nil { Haptics.play(.page) } }
+        .monitorChange(of: all.isTogether, initial: true) { _, all in together = all }
+        .monitorChange(of: layout(of: pages, in: room(in: size), largeKeys: false).isTogether, initial: true) { _, fit in fitsTwo = fit }
+        .monitorChange(of: shown) { before, _ in if before != nil { Haptics.play(.page) } }
     }
 
     private func grid(_ page: Deck.Page, _ editor: DeckEditor, _ layout: DeckLayout.Page) -> some View {
@@ -487,7 +506,7 @@ struct DeckPanel: View {
         }
         .onAppear { model.look(true) }
         .onDisappear { model.look(false) }
-        .onChange(of: Self.page(of: model.deck.pages ?? [], shown)?.id) { controls.leavesPage(ofDeck: true) }
+        .monitorChange(of: Self.page(of: model.deck.pages ?? [], shown)?.id) { controls.leavesPage(ofDeck: true) }
     }
 
     private func whereTheyAre(_ pages: [Deck.Page], _ at: Int) -> DeckMover.Room {

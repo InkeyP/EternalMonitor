@@ -84,7 +84,7 @@ struct DiagnosticsView: View {
             SettingsCard {
                 SettingsSwitch(title: L("Share technical details"), detail: L("Never what is on your screen"),
                                isOn: $uploadEnabled, id: "diagnostics.automaticUpload")
-                    .onChange(of: uploadEnabled) { _, enabled in DiagnosticsUpload.shared.setEnabled(enabled) }
+                    .monitorChange(of: uploadEnabled) { _, enabled in DiagnosticsUpload.shared.setEnabled(enabled) }
                 SettingsLine()
                 Text(uploadStatus)
                     .font(.appMono(13, relativeTo: .footnote))

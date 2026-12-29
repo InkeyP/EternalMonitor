@@ -214,9 +214,9 @@ struct StreamControls: View {
             }
             .coordinateSpace(name: PanelFrames.space)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
-            .onChange(of: tourIsClear) { _, clear in if !clear { model.endTour() } }
+            .monitorChange(of: tourIsClear) { _, clear in if !clear { model.endTour() } }
             // The PC has a tour of its own, and never at the same time.
-            .onChange(of: model.tour != nil) { _, on in
+            .monitorChange(of: model.tour != nil) { _, on in
                 let now: ScreenControls.Tour = on ? .on : model.tourEnding != nil ? .done : .brokenOff
                 connection.choose(.tour, now.rawValue)
             }
@@ -341,34 +341,34 @@ struct StreamControls: View {
         .animation(reduceMotion ? nil : Motion.fade, value: connection.wifiIsWeak)
         .animation(Motion.fade, value: connection.note)
         .sheet(isPresented: $model.settings) { SettingsView().appLanguage() }
-        .onChange(of: showsWeakWiFi, initial: true) { _, shows in
+        .monitorChange(of: showsWeakWiFi, initial: true) { _, shows in
             // It can come and go for as long as the Wi-Fi is weak.
             guard shows, !saidWeakWiFi else { return }
             saidWeakWiFi = true
-            AccessibilityNotification.Announcement(L("Weak Wi-Fi")).post()
+            MonitorAccessibility.announce(L("Weak Wi-Fi"))
         }
-        .onChange(of: connection.screenFailure) { _, failure in
-            if let failure { AccessibilityNotification.Announcement(failure.sentence(mac: connection.screen.isMac)).post() }
+        .monitorChange(of: connection.screenFailure) { _, failure in
+            if let failure { MonitorAccessibility.announce(failure.sentence(mac: connection.screen.isMac)) }
         }
-        .onChange(of: connection.note, initial: true) { _, note in
-            if let note { AccessibilityNotification.Announcement(note.sentence(pc: connection.sessionComputer?.fullInText)).post() }
+        .monitorChange(of: connection.note, initial: true) { _, note in
+            if let note { MonitorAccessibility.announce(note.sentence(pc: connection.sessionComputer?.fullInText)) }
         }
-        .onChange(of: model.takesInput || asksForRole, initial: true) { _, covered in connection.noteCanBeSeen = !covered }
+        .monitorChange(of: model.takesInput || asksForRole, initial: true) { _, covered in connection.noteCanBeSeen = !covered }
         .onDisappear { connection.noteCanBeSeen = false }
-        .onChange(of: model.isOpen) { _, open in if !open { handleFocused = true } }
-        .onChange(of: connection.hostInfo == nil ? nil : connection.sessionHasKeyboard, initial: true) { _, has in
+        .monitorChange(of: model.isOpen) { _, open in if !open { handleFocused = true } }
+        .monitorChange(of: connection.hostInfo == nil ? nil : connection.sessionHasKeyboard, initial: true) { _, has in
             if let has { hasKeyboard = has }
         }
         // The PC's answer counts for the next time as well.
-        .onChange(of: connection.screen.fit, initial: true) { _, fit in
+        .monitorChange(of: connection.screen.fit, initial: true) { _, fit in
             if let fit { settings.pictureFit = fit == .fill ? .fill : .fit }
         }
-        .onChange(of: connection.sessionHasDeck, initial: true) { _, has in
+        .monitorChange(of: connection.sessionHasDeck, initial: true) { _, has in
             model.hasDeck = has
             // Between two sessions the buttons stay in place.
             if !has, connection.state == .connected, model.page == .deck { model.page = .tiles }
         }
-        .onChange(of: settings.keepScreenAwake) { _, keepAwake in
+        .monitorChange(of: settings.keepScreenAwake) { _, keepAwake in
             StaysAwake.forPicture = keepAwake
         }
         #if DEBUG
@@ -403,7 +403,7 @@ struct StreamControls: View {
                 try? await Task.sleep(for: .seconds(1))
                 if !Task.isCancelled { model.startTour(Tour(facts(in: geometry))) }
             }
-            .onChange(of: geometry.fullSize) { model.endTour() }
+            .monitorChange(of: geometry.fullSize) { model.endTour() }
     }
 
     private struct TourStart: Equatable {
@@ -723,8 +723,8 @@ private struct ModeOnItsWay: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.top, top)
         .background(Theme.canvas.opacity(0.94).contentShape(Rectangle()).ignoresSafeArea())
-        .onAppear { AccessibilityNotification.Announcement(words).post() }
-        .onChange(of: words) { _, words in AccessibilityNotification.Announcement(words).post() }
+        .onAppear { MonitorAccessibility.announce(words) }
+        .monitorChange(of: words) { _, words in MonitorAccessibility.announce(words) }
     }
 }
 

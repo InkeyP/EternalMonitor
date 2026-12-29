@@ -27,6 +27,7 @@ struct SettingsView: View {
     /// least, so that closing Advanced moves nothing.
     @State private var sheetEnd = SheetEnd()
     @State private var length: CGFloat = 0
+    @State private var visibleHeight: CGFloat = 0
     @State private var asksToForget = false
     @State private var forgot = false
     @State private var couldNotForget = false
@@ -85,16 +86,21 @@ struct SettingsView: View {
                     }
                 }
                 .frame(minHeight: length, alignment: .top)
-                .onGeometryChange(for: CGFloat.self) { $0.bounds(of: .scrollView)?.maxY ?? 0 } action: { end in
+                .onGeometryChange(for: CGFloat.self) { geometry in
+                    if #available(iOS 17, *) { return geometry.bounds(of: .scrollView)?.maxY ?? 0 }
+                    return max(0, -geometry.frame(in: .named("settings.scroll")).minY + visibleHeight)
+                } action: { end in
                     sheetEnd.y = end
                     if end < length { length = end }
                 }
             }
+            .coordinateSpace(name: "settings.scroll")
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { visibleHeight = $0 }
         }
         .presentationBackground(Color(hex: 0x0F0F11))
         .presentationCornerRadius(28)
-        .onChange(of: connectionManager.hostInfo == nil, initial: true) { _, alone in if alone { offersTouch = true } }
-        .onChange(of: settings.drawingMode, initial: true) { _, on in if on { offersDrawingMode = true } }
+        .monitorChange(of: connectionManager.hostInfo == nil, initial: true) { _, alone in if alone { offersTouch = true } }
+        .monitorChange(of: settings.drawingMode, initial: true) { _, on in if on { offersDrawingMode = true } }
     }
 
     /// What stays on this device when a PC has the other settings.
@@ -247,7 +253,7 @@ struct SettingsView: View {
             SettingsLine()
             SettingsSwitch(title: L("Share technical details"), detail: L("Never what is on your screen"),
                            isOn: $sharesDetails, id: "settings.shareDetails")
-                .onChange(of: sharesDetails) { _, on in DiagnosticsUpload.shared.setEnabled(on) }
+                .monitorChange(of: sharesDetails) { _, on in DiagnosticsUpload.shared.setEnabled(on) }
         }
     }
 
@@ -432,7 +438,7 @@ struct PencilSettings: View {
                                detail: DeviceNoun.isPhone ? L("Draw in Windows apps, with tilt")
                                    : L("Draw in Windows apps, with pressure and tilt"),
                                isOn: $settings.drawingMode, id: "settings.drawingMode")
-                    .onChange(of: settings.drawingMode) { _, enabled in
+                    .monitorChange(of: settings.drawingMode) { _, enabled in
                         if enabled { settings.allowUSB = true }
                     }
                 if connectionManager.state == .connected {

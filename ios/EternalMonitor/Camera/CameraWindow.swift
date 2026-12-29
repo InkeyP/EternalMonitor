@@ -16,9 +16,9 @@ struct CameraLayer: ViewModifier {
             .background(CameraWindowHolder(isShown: hasItAll || model.phase.isFilming || notice != nil, hasItAll: hasItAll,
                                            overlay: CameraOverlay(model: model, overPicture: overPicture, notice: $notice))
                 .accessibilityHidden(true))
-            .onChange(of: model.phase) { old, new in
+            .monitorChange(of: model.phase) { old, new in
                 notice = CameraNotice(from: old, to: new, overPicture: overPicture)
-                if let words = notice?.words ?? announcement(from: old, to: new) { AccessibilityNotification.Announcement(words).post() }
+                if let words = notice?.words ?? announcement(from: old, to: new) { MonitorAccessibility.announce(words) }
             }
             .task(id: notice) {
                 guard let shown = notice else { return }

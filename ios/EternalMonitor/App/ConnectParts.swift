@@ -41,7 +41,7 @@ struct ConnectPage<Content: View>: View {
             }
             .scrollsBesideTheCamera()
             .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicatorsFlash(onAppear: true)
+            .flashScrollHint()
             .background { if glows { ConnectGlow() } }
             .overlayPreferenceValue(PageEnd.self, alignment: .bottom) { end in
                 // Not when the last button is all there beside the line at the edge.
@@ -65,11 +65,15 @@ struct ConnectPage<Content: View>: View {
 extension View {
     /// For a scroll view: on its side, the strip beside an iPhone's camera
     /// scrolls the page too. What is on the page stays where it is.
-    func scrollsBesideTheCamera() -> some View {
-        GeometryReader { geometry in
-            contentMargins(.leading, geometry.safeAreaInsets.leading, for: .scrollContent)
-                .contentMargins(.trailing, geometry.safeAreaInsets.trailing, for: .scrollContent)
-                .ignoresSafeArea(.container, edges: .horizontal)
+    @ViewBuilder func scrollsBesideTheCamera() -> some View {
+        if #available(iOS 17, *) {
+            GeometryReader { geometry in
+                contentMargins(.leading, geometry.safeAreaInsets.leading, for: .scrollContent)
+                    .contentMargins(.trailing, geometry.safeAreaInsets.trailing, for: .scrollContent)
+                    .ignoresSafeArea(.container, edges: .horizontal)
+            }
+        } else {
+            self
         }
     }
 
@@ -390,7 +394,7 @@ struct ComputerNameText: View {
             .lineLimit(DeviceNoun.isPhone ? min(4, max(1, name.split(separator: " ").count)) : nil)
             .minimumScaleFactor(DeviceNoun.isPhone ? 0.4 : 1)
             .fixedSize(horizontal: false, vertical: true)
-            .onChange(of: name) { _, _ in
+            .monitorChange(of: name) { _, _ in
                 isNew = true
                 withAnimation(.easeOut(duration: 0.7).delay(0.5)) { isNew = false }
             }

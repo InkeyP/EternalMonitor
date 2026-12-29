@@ -72,7 +72,7 @@ struct ConnectView: View {
                 .modifier(Lowered(by: starShows || reduceMotion ? 0 : 12).ignoredByLayout())
                 .allowsHitTesting(starShows)
                 .accessibilityHidden(!starShows)
-                .onChange(of: starFits) { _, fits in if starShows, fits == false { starGoes() } }
+                .monitorChange(of: starFits) { _, fits in if starShows, fits == false { starGoes() } }
                 .task(id: starFits == nil) { if let starFits { starComes(fits: starFits) } }
             }
         }
@@ -86,11 +86,11 @@ struct ConnectView: View {
             try? await Task.sleep(for: .seconds(1.8))
             if !Task.isCancelled { starGoes() }
         }
-        .onChange(of: around(screen).isCalm) { _, calm in
+        .monitorChange(of: around(screen).isCalm) { _, calm in
             // It went by itself: that is no answer.
             if !calm { starGoes() }
         }
-        .onChange(of: scenePhase) { _, phase in
+        .monitorChange(of: scenePhase) { _, phase in
             if phase == .background, star == .asks { (star, starShows) = (nil, false) }
         }
         .animation(reduceMotion ? .linear(duration: 0.1) : Motion.screen, value: screen)
@@ -130,11 +130,11 @@ struct ConnectView: View {
         } message: {
             Text(L("To use it again, you pair it with the code it shows."))
         }
-        .onChange(of: screen) { _, screen in
+        .monitorChange(of: screen) { _, screen in
             // The trouble screen says so itself, each time it changes.
-            if screen != .trouble { AccessibilityNotification.ScreenChanged().post() }
+            if screen != .trouble { UIAccessibility.post(notification: .screenChanged, argument: nil) }
         }
-        .onChange(of: showQRScanner) { _, shown in connectionManager.choosingPC = shown }
+        .monitorChange(of: showQRScanner) { _, shown in connectionManager.choosingPC = shown }
         .onAppear {
             connectionManager.discoveryForHelp = scanner
             scanner.searchesUntilStopped = true
@@ -157,11 +157,11 @@ struct ConnectView: View {
             scanner.stopScan()
             oldPC.close()
         }
-        .onChange(of: didSeeOnboarding) { _, _ in search(); offerOldPC() }
-        .onChange(of: scenePhase) { _, phase in
+        .monitorChange(of: didSeeOnboarding) { _, _ in search(); offerOldPC() }
+        .monitorChange(of: scenePhase) { _, phase in
             if phase == .active { search() } else if phase == .background { scanner.stopScan() }
         }
-        .onChange(of: scanner.hosts) { _, _ in offerOldPC() }
+        .monitorChange(of: scanner.hosts) { _, _ in offerOldPC() }
         .task(id: scanner.searchProblem) {
             // Bonjour stops when it fails. Local Network off waits for a
             // visit to Settings instead.
@@ -169,7 +169,7 @@ struct ConnectView: View {
             try? await Task.sleep(for: .seconds(5))
             if !Task.isCancelled { search() }
         }
-        .onChange(of: connectionManager.state) { _, state in
+        .monitorChange(of: connectionManager.state) { _, state in
             offerOldPC()
             guard state == .connecting, connectionManager.lostPC == nil else { return }
             typesAddress = false
@@ -177,7 +177,7 @@ struct ConnectView: View {
             // The cable can connect before the welcome screen is passed.
             didSeeOnboarding = true
         }
-        .onChange(of: connectionManager.hostInfo == nil) { _, waiting in if !waiting { typesAddress = false } }
+        .monitorChange(of: connectionManager.hostInfo == nil) { _, waiting in if !waiting { typesAddress = false } }
     }
 
     // MARK: - Which screen
@@ -502,8 +502,15 @@ struct ConnectView: View {
 
     /// From wherever it is, also while it comes in.
     private func starGoes() {
-        withAnimation(StarQuestion.goes) { starShows = false } completion: {
-            if !starShows { star = nil }
+        if #available(iOS 17, *) {
+            withAnimation(StarQuestion.goes) { starShows = false } completion: {
+                if !starShows { star = nil }
+            }
+        } else {
+            withAnimation(StarQuestion.goes) { starShows = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                if !starShows { star = nil }
+            }
         }
     }
 

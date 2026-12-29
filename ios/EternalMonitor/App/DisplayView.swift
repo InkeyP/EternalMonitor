@@ -103,7 +103,7 @@ struct DisplayView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: appeared)
         .onAppear { appeared = true }
         // A Mac can stop taking keys during a session.
-        .onChange(of: connectionManager.sessionHasKeyboard) { _, available in
+        .monitorChange(of: connectionManager.sessionHasKeyboard) { _, available in
             if !available, connectionManager.state == .connected { controls.keyboard = false }
         }
     }

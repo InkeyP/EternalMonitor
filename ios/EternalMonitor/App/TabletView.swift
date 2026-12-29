@@ -66,11 +66,11 @@ struct TabletView: View {
         .background((blank ? Color.black : Theme.canvas).ignoresSafeArea())
         .statusBarHidden()
         .edgeTouchesFirst()
-        .onChange(of: ready) { _, available in
+        .monitorChange(of: ready) { _, available in
             if !available { controls.dimmed = false }
         }
         // A new pad.
-        .onChange(of: connection.hostStreamConfig?.streamEpoch) { drew = false }
+        .monitorChange(of: connection.hostStreamConfig?.streamEpoch) { drew = false }
         .onDisappear { alone?.cancel() }
     }
 

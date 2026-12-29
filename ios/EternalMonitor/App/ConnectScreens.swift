@@ -435,7 +435,7 @@ struct AddressScreen: View {
                 ConnectText(text: L("On the computer, open Settings, then Advanced. In version 0.3, open Stream instead. Copy the address you see there."))
                 fields {
                     field(.host, L("Computer address"), "192.168.1.20", $entry.host, .URL)
-                        .onChange(of: entry.host) { old, new in
+                        .monitorChange(of: entry.host) { old, new in
                             if AddressEntry.isPaste(new, over: old) { split() }
                         }
                     field(.port, L("Port"), "9876", $entry.port, .numberPad)
@@ -620,8 +620,8 @@ struct ConnectingScreen: View {
         .animation(Motion.fade, value: found)
         .animation(Motion.fade, value: answered)
         .animation(Motion.fade, value: note)
-        .onChange(of: answered) { _, answered in
-            if answered { AccessibilityNotification.Announcement(L("Almost there")).post() }
+        .monitorChange(of: answered) { _, answered in
+            if answered { MonitorAccessibility.announce(L("Almost there")) }
         }
     }
 
@@ -753,9 +753,9 @@ struct TroubleScreen: View {
             .padding(.top, 28)
             if trouble.pc != nil, let other { otherPC(other).padding(.top, 26) }
         }
-        .onAppear { AccessibilityNotification.ScreenChanged().post() }
-        .onChange(of: [trouble.shownTitle, trouble.detail.text] + [trouble.hint?.text].compactMap { $0 }) { _, words in
-            AccessibilityNotification.Announcement(words.joined(separator: ". ")).post()
+        .onAppear { UIAccessibility.post(notification: .screenChanged, argument: nil) }
+        .monitorChange(of: [trouble.shownTitle, trouble.detail.text] + [trouble.hint?.text].compactMap { $0 }) { _, words in
+            MonitorAccessibility.announce(words.joined(separator: ". "))
         }
     }
 

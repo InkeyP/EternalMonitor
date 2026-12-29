@@ -1,4 +1,5 @@
 import AVFoundation
+import UIKit
 
 /// Where the pictures come from: the device's camera, or a test's.
 protocol CameraSource: AnyObject {
@@ -42,13 +43,13 @@ final class DeviceCamera: NSObject, CameraSource, AVCaptureVideoDataOutputSample
 
     private let capture = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
-    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var rotation: AnyObject?
     private var rotates: NSKeyValueObservation?
     private var observers: [NSObjectProtocol] = []
     private var dropsSeen: Set<String> = []
     // On the main thread.
     private var filming: (device: AVCaptureDevice, queue: DispatchQueue)?
-    private var level: AVCaptureDevice.RotationCoordinator?
+    private var level: AnyObject?
     private var levels: NSKeyValueObservation?
 
     override init() {
@@ -130,6 +131,13 @@ final class DeviceCamera: NSObject, CameraSource, AVCaptureVideoDataOutputSample
 
     /// The picture is level however the device is held.
     private func follow(_ device: AVCaptureDevice, on queue: DispatchQueue) {
+        guard #available(iOS 17, *) else {
+            DispatchQueue.main.async { [self] in
+                filming = (device, queue)
+                levelsPreview()
+            }
+            return
+        }
         let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
         self.rotation = rotation
         let angle = rotation.videoRotationAngleForHorizonLevelCapture
@@ -152,18 +160,33 @@ final class DeviceCamera: NSObject, CameraSource, AVCaptureVideoDataOutputSample
     /// screen says is for the main thread, the turning isn't.
     private func levelsPreview() {
         guard let filming, let preview, preview.superlayer != nil else { return }
+        guard #available(iOS 17, *) else {
+            let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .first { $0.activationState == .foregroundActive }
+            guard let orientation = scene?.interfaceOrientation,
+                  let video = AVCaptureVideoOrientation(rawValue: orientation.rawValue) else { return }
+            filming.queue.async { [weak self] in
+                guard let self, (self.capture.inputs.first as? AVCaptureDeviceInput)?.device == filming.device else { return }
+                for case let connection? in [self.output.connection(with: .video), self.preview?.connection]
+                    where connection.isVideoOrientationSupported {
+                    connection.videoOrientation = video
+                }
+            }
+            return
+        }
         let level = AVCaptureDevice.RotationCoordinator(device: filming.device, previewLayer: preview)
         self.level = level
         levels = level.observe(\.videoRotationAngleForHorizonLevelPreview, options: .initial) { [weak self] level, _ in
             let angle = level.videoRotationAngleForHorizonLevelPreview
             filming.queue.async {
                 // Another camera's angle comes too late.
-                guard let self, self.rotation?.device === level.device else { return }
+                guard let self, (self.rotation as? AVCaptureDevice.RotationCoordinator)?.device === level.device else { return }
                 self.turn(self.preview?.connection, to: angle)
             }
         }
     }
 
+    @available(iOS 17, *)
     private func turn(_ connection: AVCaptureConnection?, to angle: CGFloat) {
         guard let connection, connection.videoRotationAngle != angle, connection.isVideoRotationAngleSupported(angle) else { return }
         connection.videoRotationAngle = angle
@@ -171,6 +194,11 @@ final class DeviceCamera: NSObject, CameraSource, AVCaptureVideoDataOutputSample
     }
 
     func watch(on queue: DispatchQueue) {
+        if #unavailable(iOS 17) {
+            observers.append(NotificationCenter.default.addObserver(
+                forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main
+            ) { [weak self] _ in self?.levelsPreview() })
+        }
         for name in [AVCaptureSession.wasInterruptedNotification, AVCaptureSession.runtimeErrorNotification] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: capture, queue: nil) { [weak self] note in
                 CameraFeed.note(Self.words(note))

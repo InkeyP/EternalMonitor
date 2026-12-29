@@ -180,10 +180,10 @@ private struct TourBubble: View {
         .accessibilityAction(.escape) { act(.tourSkip) }
         .accessibilityIdentifier("tour")
         .onAppear(perform: say)
-        .onChange(of: words) { say() }
+        .monitorChange(of: words) { say() }
     }
 
-    private func say() { AccessibilityNotification.Announcement(words).post() }
+    private func say() { MonitorAccessibility.announce(words) }
 
     private var count: some View {
         Text(L("\(tour.at + 1) of \(tour.steps.count)"))
@@ -288,6 +288,6 @@ private struct TourWords: View {
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.borderStrong, lineWidth: 1))
             .allowsHitTesting(false)
             .accessibilityIdentifier("tour.ending")
-            .onAppear { AccessibilityNotification.Announcement(words).post() }
+            .onAppear { MonitorAccessibility.announce(words) }
     }
 }

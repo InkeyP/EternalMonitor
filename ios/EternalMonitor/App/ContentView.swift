@@ -87,15 +87,15 @@ struct ContentView: View {
         }
         .animation(Motion.fade, value: whatsNew.page == nil)
         // Never over the PC's picture. It stays in Settings.
-        .onChange(of: connectionManager.state) { _, state in
+        .monitorChange(of: connectionManager.state) { _, state in
             guard state == .connected else { return }
             whatsNew.leave()
             connectionManager.waitsForWhatsNew = false
         }
-        .onChange(of: language.current) { _, language in connectionManager.deck.changeLanguage(language) }
+        .monitorChange(of: language.current) { _, language in connectionManager.deck.changeLanguage(language) }
         .modifier(CameraLayer(model: connectionManager.camera, overPicture: connectionManager.state == .connected))
         .environmentObject(controls)
-        .onChange(of: showsControls) { _, shown in if !shown { controls.reset() } }
+        .monitorChange(of: showsControls) { _, shown in if !shown { controls.reset() } }
         .environment(\.openHelp) { controls.help = HelpRequest(problem: nil, context: connectionManager.feedbackContext) }
         .environment(\.openFeedback) {
             let request = await FeedbackRequest.make(.general, context: connectionManager.feedbackContext)
@@ -124,7 +124,7 @@ private struct ConnectionFeel: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.onChange(of: now, initial: true) { _, now in
+        content.monitorChange(of: now, initial: true) { _, now in
             if let moment = watch.hear(now, at: ProcessInfo.processInfo.systemUptime) { Haptics.play(moment) }
         }
     }
@@ -180,7 +180,7 @@ private struct CableNotice: View {
                     // Below the handle, and below the stream's numbers, which reach the middle in very large text.
                     .padding(.top, textSize.isAccessibilitySize ? 100 : 60)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)))
-                    .onAppear { AccessibilityNotification.Announcement(L("Now using the cable")).post() }
+                    .onAppear { MonitorAccessibility.announce(L("Now using the cable")) }
                     .accessibilityIdentifier("cable.notice")
             }
         }

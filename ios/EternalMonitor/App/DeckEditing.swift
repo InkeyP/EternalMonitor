@@ -22,7 +22,7 @@ struct DeckEditing<Content: View>: View {
         }, change: change))
             .overlay(alignment: .bottom) { note }
             .onAppear { controls.deckMover.show(model) }
-            .onChange(of: model.changeFailure) { _, failure in if failure != nil { Haptics.play(.failed) } }
+            .monitorChange(of: model.changeFailure) { _, failure in if failure != nil { Haptics.play(.failed) } }
             .sheet(isPresented: shows { if case .name = $0 { false } else { true } }) {
                 switch controls.deckEdit {
                 case .add(let page): DeckAdd(model: model, page: page, isAway: isAway, change: change).appLanguage()
@@ -53,7 +53,7 @@ struct DeckEditing<Content: View>: View {
             if let failure = model.changeFailure {
                 pill { Text(failure).foregroundStyle(Theme.warning) }
                     .accessibilityIdentifier("deck.why")
-                    .onAppear { AccessibilityNotification.Announcement(failure).post() }
+                    .onAppear { MonitorAccessibility.announce(failure) }
             } else if model.showsUndo {
                 Button { change(.undo) } label: {
                     pill { Label(L("Undo"), systemImage: "arrow.uturn.backward").foregroundStyle(Theme.text) }
@@ -149,10 +149,13 @@ private struct DeckAdd: View {
                         .frame(maxWidth: .infinity).background(Theme.surface)
                 }
             }
-            .navigationDestination(item: $own) { own in
+            .navigationDestination(isPresented: Binding(
+                get: { own != nil }, set: { if !$0 { own = nil } }
+            )) {
                 switch own {
                 case .keys: OwnKeys(mac: model.isMac, isAway: isAway) { put(.keys(mods: $0, key: $1)) }
                 case .web: OwnPage(mac: model.isMac, isAway: isAway) { put(.web($0)) }
+                case nil: EmptyView()
                 }
             }
         }
@@ -163,7 +166,7 @@ private struct DeckAdd: View {
                     .font(.app(15, .medium)).foregroundStyle(Theme.warning).multilineTextAlignment(.center).padding(12)
                     .frame(maxWidth: .infinity).background(Theme.surface)
                     .accessibilityIdentifier("deck.away")
-                    .onAppear { AccessibilityNotification.Announcement(L("No connection. Trying again by itself.")).post() }
+                    .onAppear { MonitorAccessibility.announce(L("No connection. Trying again by itself.")) }
             }
         }
         .tint(Theme.accent)
@@ -303,7 +306,7 @@ struct OwnKeys: View {
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("deck.keys.character")
-                    .onChange(of: character) { _, typed in
+                    .monitorChange(of: character) { _, typed in
                         // The last one typed counts.
                         if typed.count > 1 { character = String(typed.suffix(1)) }
                         if !typed.isEmpty { named = "" }

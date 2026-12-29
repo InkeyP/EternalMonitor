@@ -31,11 +31,11 @@ struct PairingScreen: View {
             }
         }
         .background(HardwareKeys(enter: model.enter, delete: model.delete, cancel: cancel).accessibilityHidden(true))
-        .onChange(of: model.code) { _, _ in if model.isDue() { submit() } }
+        .monitorChange(of: model.code) { _, _ in if model.isDue() { submit() } }
         .task(id: model.blockedUntil) {
             guard let until = model.blockedUntil else { return }
             Haptics.play(.failed)
-            AccessibilityNotification.Announcement(L("Too many tries. Try again in \(model.remaining(at: .now)) s.")).post()
+            MonitorAccessibility.announce(L("Too many tries. Try again in \(model.remaining(at: .now)) s."))
             // A code completed during the wait goes when it ends.
             try? await Task.sleep(for: .seconds(max(0, until.timeIntervalSinceNow)))
             if !Task.isCancelled && model.isDue() { submit() }
@@ -48,8 +48,8 @@ struct PairingScreen: View {
             try? await Task.sleep(for: .milliseconds(340))
             leaving = ""
         }
-        .onChange(of: model.error) { _, error in
-            if let error { AccessibilityNotification.Announcement(error).post() }
+        .monitorChange(of: model.error) { _, error in
+            if let error { MonitorAccessibility.announce(error) }
         }
         .accessibilityIdentifier("pairing.sheet")
     }
@@ -196,7 +196,7 @@ struct PairingScreen: View {
                 )
                 .contentShape(Rectangle())
                 .hoverEffect(.highlight)
-                .onChange(of: configuration.isPressed) { _, pressed in if pressed { Haptics.play(.digit) } }
+                .monitorChange(of: configuration.isPressed) { _, pressed in if pressed { Haptics.play(.digit) } }
         }
     }
 }

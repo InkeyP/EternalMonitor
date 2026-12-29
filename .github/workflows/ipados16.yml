@@ -1,0 +1,99 @@
+name: iPadOS 16.6
+
+on:
+  push:
+    branches: [ipadOS-16.6]
+    paths:
+      - 'ios/**'
+      - 'i18n/whats-new/**'
+      - '.github/workflows/ipados16.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipados16-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipad:
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode and generate the project
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          if [[ -d /Applications/Xcode_16.4.app ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Build arm64 for iPadOS 16.6
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodebuild -quiet -project EternalMonitor.xcodeproj -scheme EternalMonitor \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/device" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
+            COMPILER_INDEX_STORE_ENABLE=NO build
+      - name: Check minimum version, Wi-Fi discovery and architecture
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/device/Build/Products/Release-iphoneos/EternalMonitor.app"
+          plutil -p "$app/Info.plist"
+          python3 - "$app/Info.plist" <<'PY'
+          import plistlib, sys
+          with open(sys.argv[1], 'rb') as info:
+              p = plistlib.load(info)
+          assert p['MinimumOSVersion'] == '16.6'
+          assert 2 in p['UIDeviceFamily'] and p['DTPlatformName'] == 'iphoneos'
+          assert p['NSLocalNetworkUsageDescription'].strip()
+          assert '_eternaldisplay._udp' in p['NSBonjourServices']
+          PY
+          xcrun lipo -verify_arch arm64 "$app/EternalMonitor"
+          xcrun vtool -show-build "$app/EternalMonitor" | tee "$RUNNER_TEMP/version"
+          grep -Eq 'minos 16\.6(\.0)?$' "$RUNNER_TEMP/version"
+          mkdir -p Payload
+          ditto "$app" Payload/EternalMonitor.app
+          zip -qry EternalMonitor-0.4.0-iPadOS16.6-unsigned.ipa Payload
+          shasum -a 256 *.ipa | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EternalMonitor-iPadOS16.6-arm64
+          path: |
+            *.ipa
+            SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Test LAN discovery, pairing, transport and Pencil input
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          for runtime,devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=True):
+              if ".iOS-" in runtime:
+                  for device in devices:
+                      if device["name"].startswith("iPad"):
+                          print(device["udid"])
+                          sys.exit(0)
+          sys.exit("No available iPad simulator")')
+          tests=()
+          for suite in DiscoveryTests PairingCodeTests PairingTests PairingControlTests UDPReceiverTests WeakWiFiTests USBListenerTests PencilPressureTests PencilRelayTests TabletLayoutTests TabletContactTests TabletConnectionTests TabletInkTests TouchRelayMachineTests; do
+            tests+=("-only-testing:EternalMonitorTests/$suite")
+          done
+          xcodebuild -quiet test -project ios/EternalMonitor.xcodeproj -scheme EternalMonitor \
+            -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/simulator" \
+            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGN_IDENTITY=- "${tests[@]}"
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ipad.xcresult" | tee "$RUNNER_TEMP/test-summary.json"
+          python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["passedTests"] > 0' "$RUNNER_TEMP/test-summary.json"
